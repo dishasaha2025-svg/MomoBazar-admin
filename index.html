@@ -59,7 +59,7 @@ td input,td select{padding:6px}
 <header><div class="wrap">
   <div class="top">
     <div><span class="logo">MomoBazar</span><span class="badge">Admin</span></div>
-    <button class="ghost sm" data-act="refresh">↻ রিফ্রেশ</button>
+    <button class="ghost sm" data-act="refresh">↻ রিফ্রেশ</button> <button class="ghost sm" data-act="logout">লগআউট</button>
   </div>
   <nav>
     <button data-tab="orders">অর্ডার</button>
@@ -96,13 +96,15 @@ function loadCat(){try{const r=JSON.parse(localStorage.getItem(KEY_CAT)||"null")
 function loadOrd(){try{return JSON.parse(localStorage.getItem(KEY_ORD)||"[]")}catch(e){return[]}}
 function saveOrdLocal(){try{localStorage.setItem(KEY_ORD,JSON.stringify(ORDERS.slice(0,200)))}catch(e){}}
 function saveCat(){try{localStorage.setItem(KEY_CAT,JSON.stringify(CAT))}catch(e){}
-  const u=fb(); if(u)fetch(u+"/catalog.json",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(CAT)}).then(r=>toast(r.ok?"সংরক্ষিত ও সিঙ্ক হয়েছে":"Firebase সেভ ব্যর্থ")).catch(()=>toast("Firebase সংযোগ ব্যর্থ"));
+  const u=fb(); if(u)fetch(u+"/catalog.json"+authQ(),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(CAT)}).then(r=>toast(r.ok?"সংরক্ষিত ও সিঙ্ক হয়েছে":"Firebase সেভ ব্যর্থ")).catch(()=>toast("Firebase সংযোগ ব্যর্থ"));
   else toast("স্থানীয়ভাবে সংরক্ষিত (Firebase URL নেই)");
 }
 async function refresh(silent){
+  if(DEMO||!SESS){draw();return}
+  await ensureTok();
   const u=fb();
   if(u){try{
-    const [o,c,rd]=await Promise.all([fetch(u+"/orders.json").then(r=>r.json()),fetch(u+"/catalog.json").then(r=>r.json()),fetch(u+"/riders.json").then(r=>r.json())]);
+    const [o,c,rd]=await Promise.all([fetch(u+"/orders.json"+authQ()).then(r=>r.json()),fetch(u+"/catalog.json"+authQ()).then(r=>r.json()),fetch(u+"/riders.json"+authQ()).then(r=>r.json())]);
     RIDERS=rd||{};
     if(o&&typeof o==="object"){const map=new Map(ORDERS.map(x=>[x.id,x]));Object.values(o).forEach(x=>{if(x&&x.id)map.set(x.id,x)});ORDERS=[...map.values()].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));saveOrdLocal()}
     if(c&&Array.isArray(c.restaurants)){CAT=c;try{localStorage.setItem(KEY_CAT,JSON.stringify(CAT))}catch(e){}}
@@ -115,7 +117,7 @@ function updateOrder(id,patch){
   if(DEMO){const d=ORDERS.find(x=>x.id===id);if(d)Object.assign(d,patch);return draw()}
   const o=ORDERS.find(x=>x.id===id); if(!o)return;
   Object.assign(o,patch); saveOrdLocal();
-  const u=fb(); if(u)fetch(u+"/orders/"+id+".json",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(o)}).catch(()=>{});
+  const u=fb(); if(u)fetch(u+"/orders/"+id+".json"+authQ(),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(o)}).catch(()=>{});
   draw();
 }
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),2400)}
@@ -215,6 +217,33 @@ function historyView(){
   </table></div>
   ${fb()?"":`<div class="warn">Firebase URL না থাকায় শুধু এই ব্রাউজারের অর্ডার দেখাচ্ছে। রাইডারের নাম ও লোকেশন দেখতে সেটিংসে URL দিন।</div>`}`;
 }
+const AUTH_KEY="momobazar_admin_session", APIKEY_KEY="momobazar_web_api_key";
+let SESS=(()=>{try{return JSON.parse(localStorage.getItem(AUTH_KEY)||"null")}catch(e){return null}})();
+const apiKey=()=>(localStorage.getItem(APIKEY_KEY)||"").trim();
+const authQ=()=>SESS&&SESS.idToken?"?auth="+encodeURIComponent(SESS.idToken):"";
+function setSess(x){SESS=x;try{localStorage.setItem(AUTH_KEY,JSON.stringify(x))}catch(e){}}
+async function signIn(email,pw){
+  const k=apiKey(); if(!k) throw new Error("Web API key দিন");
+  const r=await fetch("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key="+k,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password:pw,returnSecureToken:true})});
+  const j=await r.json();
+  if(!r.ok) throw new Error(({EMAIL_NOT_FOUND:"ইমেইল পাওয়া যায়নি",INVALID_PASSWORD:"পাসওয়ার্ড ভুল",INVALID_LOGIN_CREDENTIALS:"ইমেইল বা পাসওয়ার্ড ভুল",API_KEY_INVALID:"Web API key ভুল",USER_DISABLED:"এই অ্যাকাউন্ট বন্ধ"})[j.error?.message]||j.error?.message||"লগইন ব্যর্থ");
+  setSess({idToken:j.idToken,refreshToken:j.refreshToken,exp:Date.now()+Number(j.expiresIn)*1000,email:j.email});
+}
+async function refreshTok(){
+  const r=await fetch("https://securetoken.googleapis.com/v1/token?key="+apiKey(),{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"grant_type=refresh_token&refresh_token="+encodeURIComponent(SESS.refreshToken)});
+  const j=await r.json(); if(!r.ok) throw new Error("সেশন শেষ");
+  setSess({idToken:j.id_token,refreshToken:j.refresh_token,exp:Date.now()+Number(j.expires_in)*1000,email:SESS.email});
+}
+async function ensureTok(){ if(SESS&&Date.now()>SESS.exp-60000){ try{await refreshTok()}catch(e){ logout(true) } } }
+function logout(silent){ SESS=null; try{localStorage.removeItem(AUTH_KEY)}catch(e){} DEMO=false; draw(); if(!silent) toast("লগআউট হয়েছে"); }
+function loginView(){return `<div class="card" style="max-width:420px;margin:30px auto">
+  <h2>অ্যাডমিন লগইন</h2>
+  <label>Web API key<input id="lk" value="${esc(apiKey())}" placeholder="AIza..."></label>
+  <label style="margin-top:10px">ইমেইল<input id="le" type="email" value="dishasaha2025@gmail.com"></label>
+  <label style="margin-top:10px">পাসওয়ার্ড<input id="lp" type="password"></label>
+  <div class="row end"><button class="ghost" data-act="demo">ডেমো দেখুন</button><button data-act="login">লগইন</button></div>
+  <p class="mu" style="font-size:12px">Web API key পাবেন: Firebase console → Project settings → General → Web API key।</p>
+</div>`}
 function loadDemo(){
   const now=Date.now();
   ORDERS=[
@@ -240,6 +269,7 @@ function settingsView(){
 }
 
 function draw(){
+  if(!DEMO&&!SESS){app.innerHTML=loginView();return}
   document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("on",b.dataset.tab===tab));
   app.innerHTML = tab==="orders"?ordersView():tab==="rest"?restView():tab==="riders"?ridersView():tab==="history"?historyView():settingsView();
 }
@@ -269,6 +299,12 @@ document.addEventListener("click",e=>{
   }
   if(a==="saveSettings"){CAT.upi=$("#upi").value.trim();CAT.baseFee=+$("#fee").value||0;saveCat();return}
   if(a==="demo"){DEMO=true;return loadDemo()}
+  if(a==="login"){
+    const k=$("#lk").value.trim(); try{localStorage.setItem(APIKEY_KEY,k)}catch(e){}
+    signIn($("#le").value.trim(),$("#lp").value).then(()=>{toast("লগইন সফল");refresh()}).catch(err=>toast(err.message));
+    return;
+  }
+  if(a==="logout")return logout();
   if(a==="saveFb"){const v=$("#fburl").value.trim().replace(/\/+$/,"");try{localStorage.setItem(KEY_FB,v)}catch(e){}toast(v?"Firebase URL সংরক্ষিত":"Firebase URL মুছে ফেলা হয়েছে");return refresh()}
 });
 document.addEventListener("input",e=>{
@@ -286,7 +322,7 @@ document.addEventListener("change",e=>{
 });
 
 refresh();
-setInterval(()=>{if(fb()&&!D&&!DEMO)refresh(true)},15000);
+setInterval(()=>{if(fb()&&!D&&!DEMO&&SESS)refresh(true)},15000);
 </script>
 </body>
 </html>
