@@ -30,6 +30,7 @@ jobs:
           cordova create app com.momobazar.admin "MomoBazar Admin"
           cp index.html app/www/index.html
           ICON_FILE=$(find . -maxdepth 1 -iname '*.png' | head -n1)
+          echo "FOUND_ICON=$ICON_FILE"
           if [ -n "$ICON_FILE" ]; then
             mkdir -p app/res
             if command -v convert >/dev/null 2>&1; then
@@ -40,13 +41,14 @@ jobs:
           fi
           cd app
           cordova platform add android
+          cordova prepare android
           if [ -f res/icon.png ]; then
             rm -rf platforms/android/app/src/main/res/mipmap-*-v26
             for d in platforms/android/app/src/main/res/mipmap-*; do
               [ -d "$d" ] && cp res/icon.png "$d/ic_launcher.png" && cp res/icon.png "$d/ic_launcher_round.png"
             done
           fi
-          cordova build android --debug
+          cordova compile android --debug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
