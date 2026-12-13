@@ -237,7 +237,7 @@ function historyView(){
 }
 const AUTH_KEY="momobazar_admin_session", APIKEY_KEY="momobazar_web_api_key";
 let SESS=(()=>{try{return JSON.parse(localStorage.getItem(AUTH_KEY)||"null")}catch(e){return null}})();
-const WEB_API_KEY="PASTE_WEB_API_KEY_HERE";
+const WEB_API_KEY="AIzaSyAVsU2C3nqoNOOeMpqA008uA-7P9rFzqGE";
 const apiKey=()=>WEB_API_KEY;
 const authQ=()=>SESS&&SESS.idToken?"?auth="+encodeURIComponent(SESS.idToken):"";
 function setSess(x){SESS=x;try{localStorage.setItem(AUTH_KEY,JSON.stringify(x))}catch(e){}}
