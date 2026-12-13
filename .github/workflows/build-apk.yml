@@ -41,7 +41,7 @@ jobs:
           cd app
           cordova platform add android
           if [ -f res/icon.png ]; then
-            rm -rf platforms/android/app/src/main/res/mipmap-anydpi-v26
+            rm -rf platforms/android/app/src/main/res/mipmap-*-v26
             for d in platforms/android/app/src/main/res/mipmap-*; do
               [ -d "$d" ] && cp res/icon.png "$d/ic_launcher.png" && cp res/icon.png "$d/ic_launcher_round.png"
             done
