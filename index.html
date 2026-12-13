@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<title>MomoBazar Admin</title>
+<meta name="claude:search" content="Admin panel for the MomoBazar food delivery app. Manage customer orders and their status, restaurants, dishes, the UPI ID and the delivery fee. Syncs with the customer and rider apps through localStorage or Firebase.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f6f7;--card:#fff;--tx:#1c1c1c;--mu:#696969;--br:#e23744;--bd:#e5e5e8;--gr:#267e3e;--am:#d97706;box-sizing:border-box;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17171a;--card:#232327;--tx:#f2f2f2;--mu:#a2a2a8;--bd:#33333a;--gr:#4cc26b;--am:#f59e0b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#17171a;--card:#232327;--tx:#f2f2f2;--mu:#a2a2a8;--bd:#33333a;--gr:#4cc26b;--am:#f59e0b;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 "Trebuchet MS","Segoe UI",system-ui,sans-serif;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--br);color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:700}
+button.ghost{background:var(--card);color:var(--tx);border:1px solid var(--bd)}
+button.sm{padding:4px 10px;font-size:13px}
+input,select{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;width:100%}
+input[type=checkbox]{width:auto}
+.wrap{max-width:1080px;margin:0 auto;padding:0 16px}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--bd)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;flex-wrap:wrap}
+.logo{font-size:22px;font-weight:800;color:var(--br);font-style:italic}
+.badge{font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--br);border:1px solid var(--br);border-radius:999px;padding:2px 8px;margin-left:8px}
+nav{display:flex;gap:8px;padding-bottom:10px;flex-wrap:wrap}
+nav button{background:var(--card);color:var(--tx);border:1px solid var(--bd)}
+nav button.on{background:var(--br);color:#fff;border-color:var(--br)}
+main{padding:16px 0 60px}
+h2{font-size:18px;margin:0 0 10px}
+h3{font-size:15px;margin:16px 0 8px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px}
+.kpi b{display:block;font-size:22px}
+.kpi span,.mu{color:var(--mu);font-size:13px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.chips button{background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:999px;padding:5px 12px;font-size:13px}
+.chips button.on{background:var(--br);color:#fff;border-color:var(--br)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.end{justify-content:flex-end;margin-top:12px}
+.pill{font-size:12px;font-weight:800;border-radius:6px;padding:2px 8px;background:var(--bd)}
+.s-new{background:var(--am);color:#fff}.s-preparing{background:#2563eb;color:#fff}.s-delivered{background:var(--gr);color:#fff}.s-cancelled{background:var(--br);color:#fff}
+.items{font-size:14px;color:var(--mu);margin:6px 0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+label{display:block;font-size:13px;color:var(--mu)}
+label input{margin-top:4px;color:var(--tx)}
+.chk{display:flex;gap:8px;align-items:center;margin:12px 0;color:var(--tx)}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:6px;border-bottom:1px solid var(--bd);vertical-align:middle}
+td input,td select{padding:6px}
+.rest{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--bd);flex-wrap:wrap}
+.warn{background:color-mix(in srgb,var(--am) 15%,var(--card));border:1px solid var(--am);border-radius:10px;padding:10px;font-size:14px;margin-bottom:12px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top">
+    <div><span class="logo">MomoBazar</span><span class="badge">Admin</span></div>
+    <button class="ghost sm" data-act="refresh">↻ রিফ্রেশ</button>
+  </div>
+  <nav>
+    <button data-tab="orders">অর্ডার</button>
+    <button data-tab="rest">রেস্টুরেন্ট ও মেনু</button>
+    <button data-tab="riders">রাইডার</button>
+    <button data-tab="history">পেমেন্ট ও হিস্টোরি</button>
+    <button data-tab="settings">সেটিংস</button>
+  </nav>
+</div></header>
+<main class="wrap" id="app"></main>
+<div id="toast"></div>
+
+<script>
+const KEY_CAT="momobazar_catalog_v1", KEY_ORD="momobazar_live_orders_v1", KEY_FB="momobazar_fb_url", DEFAULT_FB="https://momobazar-9f848-default-rtdb.asia-southeast1.firebasedatabase.app";
+const STATUSES=[["new","নতুন"],["preparing","প্রস্তুত হচ্ছে"],["delivered","ডেলিভারি হয়েছে"],["cancelled","বাতিল"]];
+const SEED={upi:"9635414540@ybl",baseFee:40,restaurants:[
+{id:1,n:"Kolkata Biryani House",c:"Biryani",e:"🍛",bg:"#f4a261",r:4.5,t:30,pr:"₹300 for two",off:"20% OFF up to ₹100",open:true,m:[["Chicken Biryani",260,0,true],["Mutton Biryani",340,0,true],["Veg Biryani",190,1,true],["Chicken Chaap",180,0,true],["Raita",40,1,true]]},
+{id:2,n:"Pizza Piazza",c:"Pizza",e:"🍕",bg:"#e76f51",r:4.2,t:35,pr:"₹500 for two",off:"Flat ₹125 OFF",open:true,m:[["Margherita",249,1,true],["Farmhouse",349,1,true],["Pepperoni",399,0,true],["Garlic Bread",129,1,true],["Choco Lava Cake",99,1,true]]},
+{id:3,n:"Burger Barn",c:"Burger",e:"🍔",bg:"#e9c46a",r:4.0,t:25,pr:"₹350 for two",off:"",open:true,m:[["Classic Chicken Burger",159,0,true],["Aloo Tikki Burger",99,1,true],["Cheese Fries",119,1,true],["Chocolate Shake",149,1,true]]},
+{id:4,n:"Dragon Wok",c:"Chinese",e:"🥡",bg:"#e63946",r:4.3,t:40,pr:"₹400 for two",off:"15% OFF",open:true,m:[["Chilli Chicken",220,0,true],["Veg Hakka Noodles",160,1,true],["Chicken Momos (8)",130,0,true],["Veg Manchow Soup",110,1,true],["Fried Rice",170,1,true]]},
+{id:5,n:"Bhojohori Manna Kitchen",c:"Bengali",e:"🐟",bg:"#2a9d8f",r:4.6,t:35,pr:"₹600 for two",off:"10% OFF",open:true,m:[["Shorshe Ilish",380,0,true],["Kosha Mangsho",320,0,true],["Basanti Pulao",150,1,true],["Aloo Posto",130,1,true],["Mishti Doi",70,1,true]]},
+{id:6,n:"Green Bowl",c:"Healthy",e:"🥗",bg:"#6a994e",r:4.4,t:20,pr:"₹350 for two",off:"Free delivery",open:true,m:[["Greek Salad",199,1,true],["Quinoa Bowl",249,1,true],["Fruit Smoothie",129,1,true],["Paneer Wrap",179,1,true]]},
+{id:7,n:"Sweet Tooth Dessert Bar",c:"Desserts",e:"🍰",bg:"#f28482",r:4.1,t:25,pr:"₹250 for two",off:"Buy 1 Get 1",open:true,m:[["Rasmalai",90,1,true],["Brownie with Ice Cream",140,1,true],["Red Velvet Slice",120,1,true],["Rosogolla (4)",80,1,true]]},
+{id:8,n:"Roll Express",c:"Rolls",e:"🌯",bg:"#b5838d",r:3.9,t:20,pr:"₹200 for two",off:"",open:true,m:[["Egg Chicken Roll",110,0,true],["Paneer Kathi Roll",120,1,true],["Double Egg Roll",80,0,true],["Mutton Roll",150,0,true]]}
+]};
+
+let CAT=loadCat(), ORDERS=loadOrd(), RIDERS={}, HF={rider:"all",pay:"all",status:"all"}, tab="orders", filt="all", D=null, toastT, DEMO=false;
+const $=s=>document.querySelector(s), app=$("#app");
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fb=()=>(localStorage.getItem(KEY_FB)||DEFAULT_FB||"").trim().replace(/\/+$/,"");
+const money=n=>"₹"+Math.round(n||0).toLocaleString("en-IN");
+
+function loadCat(){try{const r=JSON.parse(localStorage.getItem(KEY_CAT)||"null");if(r&&Array.isArray(r.restaurants))return r}catch(e){}return JSON.parse(JSON.stringify(SEED))}
+function loadOrd(){try{return JSON.parse(localStorage.getItem(KEY_ORD)||"[]")}catch(e){return[]}}
+function saveOrdLocal(){try{localStorage.setItem(KEY_ORD,JSON.stringify(ORDERS.slice(0,200)))}catch(e){}}
+function saveCat(){try{localStorage.setItem(KEY_CAT,JSON.stringify(CAT))}catch(e){}
+  const u=fb(); if(u)fetch(u+"/catalog.json",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(CAT)}).then(r=>toast(r.ok?"সংরক্ষিত ও সিঙ্ক হয়েছে":"Firebase সেভ ব্যর্থ")).catch(()=>toast("Firebase সংযোগ ব্যর্থ"));
+  else toast("স্থানীয়ভাবে সংরক্ষিত (Firebase URL নেই)");
+}
+async function refresh(silent){
+  const u=fb();
+  if(u){try{
+    const [o,c,rd]=await Promise.all([fetch(u+"/orders.json").then(r=>r.json()),fetch(u+"/catalog.json").then(r=>r.json()),fetch(u+"/riders.json").then(r=>r.json())]);
+    RIDERS=rd||{};
+    if(o&&typeof o==="object"){const map=new Map(ORDERS.map(x=>[x.id,x]));Object.values(o).forEach(x=>{if(x&&x.id)map.set(x.id,x)});ORDERS=[...map.values()].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));saveOrdLocal()}
+    if(c&&Array.isArray(c.restaurants)){CAT=c;try{localStorage.setItem(KEY_CAT,JSON.stringify(CAT))}catch(e){}}
+    if(!silent)toast("আপডেট হয়েছে");
+  }catch(e){toast("Firebase থেকে লোড ব্যর্থ")}}
+  else{ORDERS=loadOrd();CAT=loadCat();toast("স্থানীয় ডেটা লোড হয়েছে")}
+  draw();
+}
+function updateOrder(id,patch){
+  if(DEMO){const d=ORDERS.find(x=>x.id===id);if(d)Object.assign(d,patch);return draw()}
+  const o=ORDERS.find(x=>x.id===id); if(!o)return;
+  Object.assign(o,patch); saveOrdLocal();
+  const u=fb(); if(u)fetch(u+"/orders/"+id+".json",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(o)}).catch(()=>{});
+  draw();
+}
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),2400)}
+
+function ordersView(){
+  const counts={all:ORDERS.length};STATUSES.forEach(s=>counts[s[0]]=ORDERS.filter(o=>(o.status||"new")===s[0]).length);
+  const live=ORDERS.filter(o=>o.status!=="cancelled");
+  const rev=live.reduce((a,o)=>a+(o.total||0),0), cod=ORDERS.filter(o=>o.payMode==="cod").length;
+  const list=filt==="all"?ORDERS:ORDERS.filter(o=>(o.status||"new")===filt);
+  return `<div class="kpis">
+    <div class="kpi"><span>মোট অর্ডার</span><b>${ORDERS.length}</b></div>
+    <div class="kpi"><span>নতুন</span><b>${counts.new}</b></div>
+    <div class="kpi"><span>মোট আয় (বাতিল বাদে)</span><b>${money(rev)}</b></div>
+    <div class="kpi"><span>ক্যাশ অন ডেলিভারি</span><b>${cod}</b></div></div>
+  ${fb()?"":`<div class="warn">Firebase URL সেট করা নেই। অর্ডার শুধু এই ব্রাউজারে দেখাবে। সেটিংসে URL দিন।</div>`}
+  <div class="chips"><button data-filt="all" class="${filt==="all"?"on":""}">সব (${counts.all})</button>${STATUSES.map(s=>`<button data-filt="${s[0]}" class="${filt===s[0]?"on":""}">${s[1]} (${counts[s[0]]})</button>`).join("")}</div>
+  ${list.length?list.map(o=>{const st=o.status||"new";return `<div class="card">
+    <div class="row"><b>${esc(o.id)}</b><span class="mu">${esc(o.time||"")}</span><span class="pill s-${st}">${esc(STATUSES.find(s=>s[0]===st)?.[1]||st)}</span></div>
+    <div><b>${esc(o.rName)}</b> <span class="mu">· ${esc(o.rArea||"")}</span></div>
+    <div class="items">${(o.items||[]).map(i=>`${esc(i.name)} × ${i.qty}`).join(", ")}</div>
+    <div class="row"><span class="mu">${esc(o.custName)} · ${esc(o.custPhone)}<br>${esc(o.custAddr)}</span><b>${money(o.total)}</b></div>
+    <div class="mu">পেমেন্ট: ${esc(o.payMode)}${o.utr?" · UTR "+esc(o.utr):""}</div>
+    <div class="row end"><select data-status="${esc(o.id)}" style="width:auto">${STATUSES.map(s=>`<option value="${s[0]}" ${st===s[0]?"selected":""}>${s[1]}</option>`).join("")}</select></div>
+  </div>`}).join(""):`<div class="mu" style="padding:30px;text-align:center">কোনো অর্ডার নেই।</div>`}`;
+}
+
+function restView(){
+  if(D)return editorView();
+  return `<div class="row" style="margin-bottom:8px"><h2>রেস্টুরেন্ট (${CAT.restaurants.length})</h2><button data-act="newRest">+ নতুন রেস্টুরেন্ট</button></div>
+  <div class="card">${CAT.restaurants.map(r=>`<div class="rest">
+    <div><b>${r.e} ${esc(r.n)}</b><div class="mu">${esc(r.c)} · ${r.m.length} টি খাবার · ${esc(r.pr||"")}</div></div>
+    <div class="row"><button class="ghost sm" data-act="toggle" data-id="${r.id}">${r.open!==false?"খোলা ●":"বন্ধ ○"}</button><button class="ghost sm" data-act="edit" data-id="${r.id}">সম্পাদনা</button></div>
+  </div>`).join("")||`<div class="mu">কোনো রেস্টুরেন্ট নেই।</div>`}</div>`;
+}
+function fld(k,label,v,type="text",step){return `<label>${label}<input data-f="${k}" type="${type}" ${step?`step="${step}"`:""} value="${esc(v)}"></label>`}
+function editorView(){
+  return `<div class="card"><h2>${D.id?"সম্পাদনা: "+esc(D.n):"নতুন রেস্টুরেন্ট"}</h2>
+  <div class="grid2">${fld("n","নাম",D.n)}${fld("c","ধরন (যেমন Biryani)",D.c)}${fld("e","ইমোজি",D.e)}${fld("bg","রঙ (hex, যেমন #f4a261)",D.bg)}${fld("r","রেটিং",D.r,"number",0.1)}${fld("t","ডেলিভারি সময় (মিনিট)",D.t,"number")}${fld("pr","দাম (যেমন ₹300 for two)",D.pr)}${fld("off","অফার (খালি রাখলে নেই)",D.off)}</div>
+  <label class="chk"><input type="checkbox" data-f="open" ${D.open!==false?"checked":""}> দোকান খোলা</label>
+  <h3>খাবার</h3>
+  <div class="tw"><table><tr><th>নাম</th><th>দাম ₹</th><th>ধরন</th><th>পাওয়া যাচ্ছে</th><th></th></tr>
+  ${D.m.map((d,i)=>`<tr><td><input data-d="${i}" data-k="0" value="${esc(d[0])}"></td><td><input type="number" data-d="${i}" data-k="1" value="${d[1]}"></td>
+  <td><select data-d="${i}" data-k="2"><option value="1" ${d[2]?"selected":""}>শাকাহারী</option><option value="0" ${d[2]?"":"selected"}>আমিষ</option></select></td>
+  <td><input type="checkbox" data-d="${i}" data-k="3" ${d[3]!==false?"checked":""}></td><td><button class="ghost sm" data-act="delDish" data-i="${i}">✕</button></td></tr>`).join("")}
+  </table></div>
+  <div class="row" style="margin-top:8px"><button class="ghost sm" data-act="addDish">+ খাবার যোগ</button>${D.id?`<button class="ghost sm" data-act="delRest" style="color:var(--br)">রেস্টুরেন্ট মুছুন</button>`:""}</div>
+  <div class="row end"><button class="ghost" data-act="cancel">বাতিল</button><button data-act="saveRest">সংরক্ষণ</button></div></div>`;
+}
+
+function ago(t){if(!t)return"—";const s=Math.round((Date.now()-t)/1000);return s<60?s+" সেকেন্ড আগে":s<3600?Math.round(s/60)+" মিনিট আগে":Math.round(s/3600)+" ঘণ্টা আগে"}
+const dt=t=>t?new Date(t).toLocaleString("en-IN",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}):"—";
+const PAYN={cod:"ক্যাশ অন ডেলিভারি",phonepe:"PhonePe",gpay:"Google Pay",paytm:"Paytm"};
+function ridersView(){
+  if(!fb())return `<div class="warn">রাইডারদের লাইভ ডেটা দেখতে সেটিংসে Firebase URL দিন। রাইডার অ্যাপেও একই URL থাকতে হবে।</div>`;
+  const profs=Object.values(RIDERS).map(x=>x&&x.profile).filter(Boolean);
+  if(!profs.length)return `<div class="mu" style="padding:30px;text-align:center">এখনো কোনো রাইডার অ্যাপ সংযুক্ত হয়নি।</div>`;
+  return profs.map(p=>{
+    const on=p.online&&Date.now()-p.lastSeen<90000;
+    const setts=Object.values(RIDERS[p.id]?.settlements||{}).sort((a,b)=>b.at-a.at);
+    const mine=ORDERS.filter(o=>o.riderId===p.id).sort((a,b)=>(b.deliveredAt||b.createdAt||0)-(a.deliveredAt||a.createdAt||0));
+    const loc=p.lat!=null?`<a href="https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lng}#map=16/${p.lat}/${p.lng}" target="_blank" rel="noopener">📍 ম্যাপে দেখুন (${p.lat}, ${p.lng})</a>`:"লোকেশন নেই";
+    return `<div class="card">
+    <div class="row"><b style="font-size:17px">${esc(p.name)}</b><span class="pill ${on?"s-delivered":""}">${on?"ওনলাইন":"অফলাইন"}</span></div>
+    <div class="mu">শেষ সংযোগ: ${ago(p.lastSeen)} · ${loc}</div>
+    <div class="mu">এখন চলছে: ${esc(p.activeOrder||"কোনো অর্ডার নেই")}</div>
+    <div class="kpis" style="margin:10px 0">
+      <div class="kpi"><span>ডেলিভারি</span><b>${p.deliveredCount||0}</b></div>
+      <div class="kpi"><span>মোট আয়</span><b>${money(p.totalEarn)}</b></div>
+      <div class="kpi"><span>ক্যাশ সংগ্রহ</span><b>${money(p.codCollected)}</b></div>
+      <div class="kpi"><span>জমা দেওয়া</span><b>${money(p.codSettled)}</b></div>
+      <div class="kpi"><span>বাকি ক্যাশ</span><b style="color:${(p.codDue||0)>800?"var(--br)":"inherit"}">${money(p.codDue)}</b></div>
+    </div>
+    <h3>সাম্প্রতিক ডেলিভারি</h3>
+    ${mine.slice(0,10).map(o=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--bd)"><span>${esc(o.id)} · ${esc(o.custName)} · ${esc(o.rName)}</span><span class="mu">${PAYN[o.payMode]||esc(o.payMode)} · ${money(o.total)} · আয় ${money(o.riderPay)}</span></div>`).join("")||`<div class="mu">কোনো ডেলিভারি নেই</div>`}
+    <h3>ক্যাশ জমা (settlement)</h3>
+    ${setts.slice(0,10).map(x=>`<div class="row" style="padding:4px 0"><span>${money(x.amount)}</span><span class="mu">${dt(x.at)} · বাকি ছিল ${money(x.codDueAfter)} পরে</span></div>`).join("")||`<div class="mu">কোনো জমা নেই</div>`}
+    </div>`}).join("");
+}
+function historyView(){
+  const riderIds=[...new Map(ORDERS.filter(o=>o.riderId).map(o=>[o.riderId,o.riderName||o.riderId])).entries()];
+  const rows=ORDERS.filter(o=>(HF.rider==="all"||o.riderId===HF.rider)&&(HF.pay==="all"||o.payMode===HF.pay)&&(HF.status==="all"||(o.status||"new")===HF.status))
+    .sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  const del=rows.filter(o=>o.status==="delivered");
+  const sum=(arr,f)=>arr.reduce((a,o)=>a+(f(o)||0),0);
+  const cod=sum(del.filter(o=>o.payMode==="cod"),o=>o.total);
+  const online=sum(del.filter(o=>o.payMode!=="cod"),o=>o.total);
+  const riderPay=sum(del,o=>o.riderPay);
+  const sel=(k,opts)=>`<select data-hf="${k}" style="width:auto">${opts.map(([v,l])=>`<option value="${esc(v)}" ${HF[k]===v?"selected":""}>${esc(l)}</option>`).join("")}</select>`;
+  return `<div class="kpis">
+    <div class="kpi"><span>অর্ডার (ফিল্টার)</span><b>${rows.length}</b></div>
+    <div class="kpi"><span>ক্যাশ অন ডেলিভারি আদায়</span><b>${money(cod)}</b></div>
+    <div class="kpi"><span>অনলাইন পেমেন্ট (UPI)</span><b>${money(online)}</b></div>
+    <div class="kpi"><span>রাইডারদের মোট আয়</span><b>${money(riderPay)}</b></div></div>
+  <div class="row" style="margin-bottom:10px;gap:8px">${sel("rider",[["all","সব রাইডার"],...riderIds])} ${sel("pay",[["all","সব পেমেন্ট"],...Object.entries(PAYN)])} ${sel("status",[["all","সব স্ট্যাটাস"],...STATUSES])}</div>
+  <div class="card tw"><table><tr><th>সময়</th><th>অর্ডার</th><th>গ্রাহক</th><th>রেস্টুরেন্ট</th><th>পেমেন্ট</th><th>পরিমাণ</th><th>UTR</th><th>রাইডার</th><th>আয়</th><th>স্ট্যাটাস</th></tr>
+  ${rows.map(o=>`<tr><td>${dt(o.createdAt)}</td><td>${esc(o.id)}</td><td>${esc(o.custName)}<div class="mu">${esc(o.custPhone)}</div></td><td>${esc(o.rName)}</td><td>${esc(PAYN[o.payMode]||o.payMode)}</td><td>${money(o.total)}</td><td>${esc(o.utr||"—")}</td><td>${esc(o.riderName||"—")}</td><td>${o.riderPay?money(o.riderPay):"—"}</td><td>${esc(STATUSES.find(s=>s[0]===(o.status||"new"))?.[1]||o.status)}</td></tr>`).join("")||`<tr><td colspan="10" class="mu">কোনো রেকর্ড নেই</td></tr>`}
+  </table></div>
+  ${fb()?"":`<div class="warn">Firebase URL না থাকায় শুধু এই ব্রাউজারের অর্ডার দেখাচ্ছে। রাইডারের নাম ও লোকেশন দেখতে সেটিংসে URL দিন।</div>`}`;
+}
+function loadDemo(){
+  const now=Date.now();
+  ORDERS=[
+   {id:"MB-1001",createdAt:now-3600e3,time:"12:05",custName:"রাহুল দাস",custPhone:"+91 98300 11111",custAddr:"Siliguri",rName:"Kolkata Biryani House",rArea:"Siliguri",items:[{name:"Chicken Biryani",qty:2}],total:560,payMode:"cod",status:"delivered",riderId:"R1",riderName:"সুমন",riderPay:70,deliveredAt:now-3000e3},
+   {id:"MB-1002",createdAt:now-1800e3,time:"12:40",custName:"Priya Roy",custPhone:"+91 98300 22222",custAddr:"Hill Cart Road",rName:"Pizza Piazza",rArea:"Siliguri",items:[{name:"Margherita",qty:1},{name:"Garlic Bread",qty:1}],total:378,payMode:"phonepe",utr:"412345678901",status:"delivered",riderId:"R2",riderName:"অর্ণব",riderPay:65,deliveredAt:now-1500e3},
+   {id:"MB-1003",createdAt:now-300e3,time:"13:00",custName:"Amit Saha",custPhone:"+91 98300 33333",custAddr:"Sevoke Road",rName:"Dragon Wok",rArea:"Siliguri",items:[{name:"Chilli Chicken",qty:1}],total:220,payMode:"gpay",utr:"498765432100",status:"preparing"}
+  ];
+  RIDERS={
+   R1:{profile:{id:"R1",name:"সুমন",online:true,lat:26.7271,lng:88.3953,lastSeen:now,activeOrder:null,deliveredCount:1,totalEarn:110,codCollected:560,codSettled:400,codDue:160},settlements:{s1:{amount:400,at:now-7200e3,codDueAfter:160}}},
+   R2:{profile:{id:"R2",name:"অর্ণব",online:true,lat:26.7180,lng:88.4100,lastSeen:now-30e3,activeOrder:"MB-1003",deliveredCount:1,totalEarn:105,codCollected:0,codSettled:0,codDue:0}}
+  };
+  draw(); toast("ডেমো ডেটা দেখানো হচ্ছে (সংরক্ষিত হবে না)");
+}
+function settingsView(){
+  return `<div class="card"><h2>পেমেন্ট ও ডেলিভারি</h2>
+  <div class="grid2"><label>UPI ID<input id="upi" value="${esc(CAT.upi||SEED.upi)}"></label>
+  <label>বেস ডেলিভারি ফি (₹)<input id="fee" type="number" value="${CAT.baseFee??SEED.baseFee}"></label></div>
+  <div class="row end"><button data-act="saveSettings">সংরক্ষণ</button></div></div>
+  <div class="card"><h2>ডেমো</h2><p class="mu" style="margin-top:0">নমুনা অর্ডার ও রাইডার দিয়ে ইন্টারফেস দেখুন। এটি কোথাও সংরক্ষিত হবে না।</p><button data-act="demo">ডেমো ডেটা দেখান</button></div>
+  <div class="card"><h2>Firebase সিঙ্ক</h2><p class="mu" style="margin-top:0">অ্যাপগুলো আলাদা ফোন বা ডোমেইনে চললে Firebase Realtime Database URL দিন (যেমন https://your-app-default-rtdb.firebaseio.com)। এটি customer app ও rider app-এর FB_URL-এর সমান হতে হবে।</p>
+  <label>Firebase URL<input id="fburl" value="${esc(fb())}" placeholder="https://...firebaseio.com"></label>
+  <div class="row end"><button data-act="saveFb">সংরক্ষণ</button></div></div>`;
+}
+
+function draw(){
+  document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("on",b.dataset.tab===tab));
+  app.innerHTML = tab==="orders"?ordersView():tab==="rest"?restView():tab==="riders"?ridersView():tab==="history"?historyView():settingsView();
+}
+
+function newDraft(r){return r?JSON.parse(JSON.stringify(r)):{id:null,n:"",c:"",e:"🍽️",bg:"#e23744",r:4.0,t:30,pr:"",off:"",open:true,m:[]}}
+
+document.addEventListener("click",e=>{
+  const t=e.target.closest("[data-tab],[data-filt],[data-act]"); if(!t)return;
+  if(t.dataset.tab){tab=t.dataset.tab;D=null;draw();return}
+  if(t.dataset.filt){filt=t.dataset.filt;draw();return}
+  const a=t.dataset.act, id=+t.dataset.id;
+  if(a==="refresh")return refresh();
+  if(a==="toggle"){const r=CAT.restaurants.find(x=>x.id===id);r.open=r.open===false;saveCat();return draw()}
+  if(a==="edit"){D=newDraft(CAT.restaurants.find(x=>x.id===id));return draw()}
+  if(a==="newRest"){D=newDraft();return draw()}
+  if(a==="cancel"){D=null;return draw()}
+  if(a==="addDish"){D.m.push(["নতুন খাবার",100,1,true]);return draw()}
+  if(a==="delDish"){D.m.splice(+t.dataset.i,1);return draw()}
+  if(a==="delRest"){if(!confirm("এই রেস্টুরেন্ট মুছবেন?"))return;CAT.restaurants=CAT.restaurants.filter(x=>x.id!==D.id);D=null;saveCat();return draw()}
+  if(a==="saveRest"){
+    if(!D.n.trim())return toast("নাম দিন");
+    D.m=D.m.filter(d=>d[0]&&d[0].trim());
+    D.v=D.m.length&&D.m.every(d=>d[2])?1:0;
+    if(D.id){const i=CAT.restaurants.findIndex(x=>x.id===D.id);CAT.restaurants[i]=D}
+    else{D.id=Math.max(0,...CAT.restaurants.map(x=>x.id))+1;CAT.restaurants.push(D)}
+    D=null;saveCat();return draw();
+  }
+  if(a==="saveSettings"){CAT.upi=$("#upi").value.trim();CAT.baseFee=+$("#fee").value||0;saveCat();return}
+  if(a==="demo"){DEMO=true;return loadDemo()}
+  if(a==="saveFb"){const v=$("#fburl").value.trim().replace(/\/+$/,"");try{localStorage.setItem(KEY_FB,v)}catch(e){}toast(v?"Firebase URL সংরক্ষিত":"Firebase URL মুছে ফেলা হয়েছে");return refresh()}
+});
+document.addEventListener("input",e=>{
+  if(!D)return; const t=e.target;
+  if(t.dataset.f){const k=t.dataset.f;D[k]=(k==="r"||k==="t")?+t.value:t.value}
+  else if(t.dataset.d!==undefined){const i=+t.dataset.d,k=+t.dataset.k;D.m[i][k]=k===1?+t.value:t.value}
+});
+document.addEventListener("change",e=>{
+  const t=e.target;
+  if(t.dataset.hf){HF[t.dataset.hf]=t.value;draw();return}
+  if(t.dataset.status){updateOrder(t.dataset.status,{status:t.value});return}
+  if(!D)return;
+  if(t.dataset.f==="open")D.open=t.checked;
+  else if(t.dataset.d!==undefined){const i=+t.dataset.d,k=+t.dataset.k;D.m[i][k]=k===2?+t.value:k===3?t.checked:t.value}
+});
+
+refresh();
+setInterval(()=>{if(fb()&&!D&&!DEMO)refresh(true)},15000);
+</script>
+</body>
+</html>
