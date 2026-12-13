@@ -29,6 +29,12 @@ jobs:
           npm install -g cordova
           cordova create app com.momobazar.admin "MomoBazar Admin"
           cp index.html app/www/index.html
+          ICON_FILE=$(find . -maxdepth 1 -iname '*.png' | head -n1)
+          if [ -n "$ICON_FILE" ]; then
+            mkdir -p app/res
+            cp "$ICON_FILE" app/res/icon.png
+            sed -i 's|</widget>|    <icon src="res/icon.png" />\n</widget>|' app/config.xml
+          fi
           cd app
           cordova platform add android
           cordova build android --debug
