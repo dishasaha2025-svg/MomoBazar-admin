@@ -32,10 +32,13 @@ jobs:
             exit 1
           fi
           if command -v convert >/dev/null 2>&1; then
-            convert "$ICON_FILE" -resize 1024x1024 assets/icon.png
+            convert "$ICON_FILE" -resize 1024x1024 assets/icon-only.png
+            convert "$ICON_FILE" -resize 512x512 assets/icon-512.png
           else
-            cp "$ICON_FILE" assets/icon.png
+            cp "$ICON_FILE" assets/icon-only.png
+            cp "$ICON_FILE" assets/icon-512.png
           fi
+          cp assets/icon-only.png assets/icon.png
 
       - name: Build Capacitor Android project
         run: |
@@ -46,6 +49,10 @@ jobs:
           npx capacitor-assets generate --android
           sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />|' android/app/src/main/AndroidManifest.xml
           npx cap sync android
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          for d in android/app/src/main/res/mipmap-*; do
+            [ -d "$d" ] && cp assets/icon-512.png "$d/ic_launcher.png" && cp assets/icon-512.png "$d/ic_launcher_round.png"
+          done
 
       - name: Build APK
         run: |
@@ -53,8 +60,7 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: MomoBazar-Admin-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
