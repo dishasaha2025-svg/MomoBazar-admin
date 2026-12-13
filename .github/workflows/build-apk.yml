@@ -32,11 +32,20 @@ jobs:
           ICON_FILE=$(find . -maxdepth 1 -iname '*.png' | head -n1)
           if [ -n "$ICON_FILE" ]; then
             mkdir -p app/res
-            cp "$ICON_FILE" app/res/icon.png
-            sed -i 's|</widget>|    <icon src="res/icon.png" />\n</widget>|' app/config.xml
+            if command -v convert >/dev/null 2>&1; then
+              convert "$ICON_FILE" -resize 512x512 app/res/icon.png
+            else
+              cp "$ICON_FILE" app/res/icon.png
+            fi
           fi
           cd app
           cordova platform add android
+          if [ -f res/icon.png ]; then
+            rm -rf platforms/android/app/src/main/res/mipmap-anydpi-v26
+            for d in platforms/android/app/src/main/res/mipmap-*; do
+              [ -d "$d" ] && cp res/icon.png "$d/ic_launcher.png" && cp res/icon.png "$d/ic_launcher_round.png"
+            done
+          fi
           cordova build android --debug
 
       - name: Upload APK
