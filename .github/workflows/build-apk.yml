@@ -10,48 +10,51 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: '20'
 
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Build APK with Cordova
+      - name: Prepare web files and icon
         run: |
-          npm install -g cordova
-          cordova create app com.momobazar.admin "MomoBazar Admin"
-          cp index.html app/www/index.html
-          ICON_FILE=$(find . -maxdepth 1 -iname '*.png' | head -n1)
-          echo "FOUND_ICON=$ICON_FILE"
-          if [ -n "$ICON_FILE" ]; then
-            mkdir -p app/res
-            if command -v convert >/dev/null 2>&1; then
-              convert "$ICON_FILE" -resize 512x512 app/res/icon.png
-            else
-              cp "$ICON_FILE" app/res/icon.png
-            fi
+          mkdir -p www assets
+          cp index.html www/index.html
+          ICON_FILE=$(find . -maxdepth 2 -iname '*png*' | head -n1)
+          if [ -z "$ICON_FILE" ]; then
+            echo "No PNG icon found!"
+            ls -la
+            exit 1
           fi
-          cd app
-          cordova platform add android
-          cordova prepare android
-          if [ -f res/icon.png ]; then
-            rm -rf platforms/android/app/src/main/res/mipmap-*-v26
-            for d in platforms/android/app/src/main/res/mipmap-*; do
-              [ -d "$d" ] && cp res/icon.png "$d/ic_launcher.png" && cp res/icon.png "$d/ic_launcher_round.png"
-            done
+          if command -v convert >/dev/null 2>&1; then
+            convert "$ICON_FILE" -resize 1024x1024 assets/icon.png
+          else
+            cp "$ICON_FILE" assets/icon.png
           fi
-          cordova compile android --debug
+
+      - name: Build Capacitor Android project
+        run: |
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/assets
+          npx cap init "MomoBazar Admin" "com.momobazar.admin" --web-dir www
+          npx cap add android
+          npx capacitor-assets generate --android
+          sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />|' android/app/src/main/AndroidManifest.xml
+          npx cap sync android
+
+      - name: Build APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: MomoBazar-Admin-APK
-          path: app/platforms/android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
